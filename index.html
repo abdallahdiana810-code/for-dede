@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -475,4 +474,1272 @@
                     let totalChars = 0;
                     for (let l = 0; l < LETTER_LINES.length; l++) {
                         totalChars += LETTER_LINES[l].length;
-         
+                    }
+                    const typeU = stepProg(elapsed, 3.35, 3.30);
+                    const visChars = Math.floor(typeU * totalChars);
+
+                    fgCtx.font = `600 ${fontSize}px "Courier New", Courier, monospace`;
+                    fgCtx.textAlign = 'center';
+                    fgCtx.textBaseline = 'middle';
+
+                    const lineGap = fontSize * 1.62;
+                    const blockH = (LETTER_LINES.length - 1) * lineGap;
+                    const visibleCenterY = cardY + visibleH * 0.52;
+                    const textStartY = visibleCenterY - blockH * 0.5;
+                    let rem = visChars;
+                    let curLine = 0;
+                    let curSub = '';
+
+                    for (let l = 0; l < LETTER_LINES.length; l++) {
+                        const line = LETTER_LINES[l];
+                        const take = clamp(rem, 0, line.length);
+                        const sub = line.slice(0, take);
+                        rem -= take;
+
+                        if (take > 0 || l === 0) {
+                            curLine = l;
+                            curSub = sub;
+                        }
+
+                        // Highlight line 3 ("Dede, I love you deeply,") in warm deep crimson ink
+                        fgCtx.fillStyle = l === 2 ? '#7d192d' : '#2f261e';
+                        fgCtx.fillText(sub, cx, textStartY + l * lineGap);
+                    }
+
+                    // Blinking typewriter cursor strictly inside margins
+                    if (elapsed >= 3.35 && elapsed < 9.15 && Math.sin(elapsed * 8.0) > -0.15) {
+                        const tw = fgCtx.measureText(curSub).width;
+                        const curX = cx + tw * 0.5 + 2;
+                        const curY = textStartY + curLine * lineGap;
+                        fgCtx.fillStyle = curLine === 2 ? '#7d192d' : '#2f261e';
+                        fgCtx.fillRect(curX, curY - fontSize * 0.52, Math.max(1.5, fontSize * 0.13), fontSize * 1.04);
+                    }
+
+                    fgCtx.restore();
+                }
+
+                // 2. Rasterize ASCII Envelope + 3D Crimson Wax Heart Seal to envBuf
+                envCols = Math.max(24, Math.floor(envW / cell2DW));
+                envRows = Math.max(16, Math.floor(envH / cell2DH));
+                if (envBuf.width !== envCols || envBuf.height !== envRows) {
+                    envBuf.width = envCols;
+                    envBuf.height = envRows;
+                }
+
+                envBufCtx.fillStyle = '#000000';
+                envBufCtx.fillRect(0, 0, envCols, envRows);
+
+                const ecX = envCols * 0.5;
+                const ecY = envRows * 0.5;
+
+                // Envelope base warm sepia-ivory body
+                const baseG = envBufCtx.createLinearGradient(0, 0, envCols, envRows);
+                baseG.addColorStop(0.0, '#cfc2ad');
+                baseG.addColorStop(0.5, '#a89984');
+                baseG.addColorStop(1.0, '#786b59');
+                envBufCtx.fillStyle = baseG;
+                envBufCtx.fillRect(0, 0, envCols, envRows);
+
+                // Left diagonal X-fold
+                const lG = envBufCtx.createLinearGradient(0, ecY, ecX, ecY);
+                lG.addColorStop(0.0, '#d6cab6');
+                lG.addColorStop(1.0, '#877966');
+                envBufCtx.fillStyle = lG;
+                envBufCtx.beginPath();
+                envBufCtx.moveTo(0, 0);
+                envBufCtx.lineTo(ecX, ecY + envRows * 0.04);
+                envBufCtx.lineTo(0, envRows);
+                envBufCtx.closePath();
+                envBufCtx.fill();
+
+                // Right diagonal X-fold
+                const rG = envBufCtx.createLinearGradient(envCols, ecY, ecX, ecY);
+                rG.addColorStop(0.0, '#cfc2ad');
+                rG.addColorStop(1.0, '#7d705e');
+                envBufCtx.fillStyle = rG;
+                envBufCtx.beginPath();
+                envBufCtx.moveTo(envCols, 0);
+                envBufCtx.lineTo(ecX, ecY + envRows * 0.04);
+                envBufCtx.lineTo(envCols, envRows);
+                envBufCtx.closePath();
+                envBufCtx.fill();
+
+                // Bottom fold triangle
+                const bG = envBufCtx.createLinearGradient(ecX, envRows, ecX, ecY - envRows * 0.06);
+                bG.addColorStop(0.0, '#dfd4c1');
+                bG.addColorStop(1.0, '#968773');
+                envBufCtx.fillStyle = bG;
+                envBufCtx.beginPath();
+                envBufCtx.moveTo(0, envRows);
+                envBufCtx.lineTo(ecX, ecY - envRows * 0.05);
+                envBufCtx.lineTo(envCols, envRows);
+                envBufCtx.closePath();
+                envBufCtx.fill();
+
+                // Darker shading along diagonal X-fold creases
+                envBufCtx.strokeStyle = '#383026';
+                envBufCtx.lineWidth = Math.max(1.1, envCols * 0.02);
+                envBufCtx.beginPath();
+                envBufCtx.moveTo(0, envRows);
+                envBufCtx.lineTo(ecX, ecY - envRows * 0.05);
+                envBufCtx.lineTo(envCols, envRows);
+                envBufCtx.stroke();
+
+                // Top V-shaped flap (rotates open at 2.2s)
+                if (flapOpen < 0.96) {
+                    const tipY = lerp(ecY + envRows * 0.12, -envRows * 0.2, flapOpen);
+                    const fG = envBufCtx.createLinearGradient(ecX, 0, ecX, tipY);
+                    fG.addColorStop(0.0, '#e8decb');
+                    fG.addColorStop(1.0, '#a69680');
+                    envBufCtx.fillStyle = fG;
+                    envBufCtx.beginPath();
+                    envBufCtx.moveTo(0, 0);
+                    envBufCtx.lineTo(ecX, tipY);
+                    envBufCtx.lineTo(envCols, 0);
+                    envBufCtx.closePath();
+                    envBufCtx.fill();
+
+                    envBufCtx.strokeStyle = '#2e271f';
+                    envBufCtx.lineWidth = Math.max(1.1, envCols * 0.022);
+                    envBufCtx.stroke();
+                }
+
+                // 3D Crimson Wax Heart Seal in exact center (dissolves at 2.2s)
+                const sealAlpha = 1 - smoothstep(2.15, 2.55, elapsed);
+                if (sealAlpha > 0.01) {
+                    const pulse = 1 + 0.045 * Math.sin(elapsed * 4.5);
+                    const hSz = envCols * 0.155 * pulse;
+                    const hx = ecX;
+                    const hy = ecY - envRows * 0.06;
+
+                    envBufCtx.save();
+                    envBufCtx.globalAlpha = sealAlpha;
+
+                    // Soft dark shadow under wax seal
+                    drawHeartPath(envBufCtx, hx, hy + hSz * 0.14, hSz * 1.08);
+                    envBufCtx.fillStyle = '#220308';
+                    envBufCtx.fill();
+
+                    // Sculpted 3D crimson wax heart with specular shine on upper-left lobe
+                    drawHeartPath(envBufCtx, hx, hy, hSz);
+                    const hGrad = envBufCtx.createRadialGradient(
+                        hx - hSz * 0.34, hy + hSz * 0.28, hSz * 0.06,
+                        hx, hy + hSz * 0.56, hSz * 1.3
+                    );
+                    hGrad.addColorStop(0.0, '#ffb8c8');
+                    hGrad.addColorStop(0.24, '#e61c42');
+                    hGrad.addColorStop(0.68, '#8a051e');
+                    hGrad.addColorStop(1.0, '#33000a');
+                    envBufCtx.fillStyle = hGrad;
+                    envBufCtx.fill();
+
+                    envBufCtx.restore();
+                }
+
+                // 3. Draw crisp ASCII micro-characters from envBuf onto fgCanvas
+                const imgData = envBufCtx.getImageData(0, 0, envCols, envRows).data;
+                const cw = Math.max(4, Math.round(cell2DW * dpr));
+                const ch = Math.max(5, Math.round(cell2DH * dpr));
+
+                fgCtx.save();
+                fgCtx.globalAlpha = fadeOut;
+
+                // Soft pulsing crimson glow behind wax seal during Phase 1
+                if (sealAlpha > 0.02) {
+                    const glowR = envW * 0.24;
+                    const glowG = fgCtx.createRadialGradient(cx, envCenterY, 2, cx, envCenterY, glowR);
+                    const ga = (0.28 + 0.1 * Math.sin(elapsed * 4.5)) * sealAlpha;
+                    glowG.addColorStop(0.0, `rgba(255, 35, 78, ${ga.toFixed(2)})`);
+                    glowG.addColorStop(1.0, 'rgba(180, 0, 35, 0)');
+                    fgCtx.fillStyle = glowG;
+                    fgCtx.beginPath();
+                    fgCtx.arc(cx, envCenterY, glowR, 0, Math.PI * 2);
+                    fgCtx.fill();
+                }
+
+                let idx = 0;
+                for (let ry = 0; ry < envRows; ry++) {
+                    const dy = envTop + ry * cell2DH;
+                    for (let rx = 0; rx < envCols; rx++) {
+                        const r = imgData[idx];
+                        const g = imgData[idx + 1];
+                        const b = imgData[idx + 2];
+                        idx += 4;
+
+                        if (r < 14 && g < 14 && b < 14) continue;
+
+                        let palIdx;
+                        if (r > g * 1.38 && r > b * 1.15) {
+                            const lum = clamp((r * 0.65 + g * 0.22 + b * 0.13) / 238, 0, 1);
+                            palIdx = RAMP_CRIMSON + Math.min(RAMP_CRIMSON_LEN - 1, Math.floor(lum * RAMP_CRIMSON_LEN));
+                        } else {
+                            const lum = clamp((r * 0.42 + g * 0.38 + b * 0.20) / 235, 0, 1);
+                            palIdx = RAMP_SEPIA + Math.min(RAMP_SEPIA_LEN - 1, Math.floor(lum * RAMP_SEPIA_LEN));
+                        }
+
+                        const chChar = ROMANTIC_WORDS[(rx + ry * 5) % ROMANTIC_WORDS.length];
+                        const cIdx = GLYPH_CHARS.indexOf(chChar);
+                        const glyphIdx = cIdx >= 0 ? cIdx : 0;
+
+                        fgCtx.drawImage(
+                            atlas2D,
+                            glyphIdx * cw, palIdx * ch, cw, ch,
+                            envLeft + rx * cell2DW, dy, cell2DW, cell2DH
+                        );
+                    }
+                }
+
+                fgCtx.restore();
+            }
+
+            // =========================================================================
+            // 6. PHASE 3 (9.2s - 12.2s): LUMINOUS TWIN-STREAM METAMORPHOSIS (~2,200)
+            // =========================================================================
+            const PARTICLE_COUNT = 2200;
+            const particles = [];
+            let particlesReady = false;
+
+            function spawnTwinStreamParticles() {
+                particles.length = 0;
+                const { w: envW, h: envH } = getEnvelopeMetrics();
+                const cx = viewW * 0.5;
+                const envCenterY = viewH * 0.50;
+                const roseHeadY = viewH * 0.33;
+                const spread = Math.min(viewW, viewH) * 0.14;
+
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    const ox = cx + (Math.random() - 0.5) * envW * 0.96;
+                    const oy = envCenterY + (Math.random() - 0.5) * envH * 1.35;
+
+                    // ~88% form TWO luminous vertical streams flanking the rising stem; ~12% stray embers
+                    const isEmber = Math.random() < 0.12;
+                    const side = (i & 1) === 0 ? -1 : 1;
+
+                    let sx, sy;
+                    if (isEmber) {
+                        sx = cx + (Math.random() - 0.5) * viewW * 0.72;
+                        sy = lerp(viewH * 0.16, viewH * 0.68, Math.random());
+                    } else {
+                        sx = cx + side * (spread * (0.32 + Math.random() * 0.42));
+                        sy = lerp(viewH * 0.22, viewH * 0.62, Math.random());
+                    }
+
+                    // Condense directly into the 3D rose bud at the top of the stem
+                    const ang = Math.random() * Math.PI * 2;
+                    const rad = Math.sqrt(Math.random()) * spread * 0.68;
+                    const tx = cx + Math.cos(ang) * rad;
+                    const ty = roseHeadY + Math.sin(ang) * rad * 0.72;
+
+                    const cRand = Math.random();
+                    let palIdx;
+                    if (cRand < 0.44) {
+                        palIdx = RAMP_CRIMSON + 10 + Math.floor(Math.random() * 5); // hot rose-pink
+                    } else if (cRand < 0.76) {
+                        palIdx = RAMP_CRIMSON + 14 + Math.floor(Math.random() * 4); // luminous white-pink core
+                    } else {
+                        palIdx = RAMP_CRIMSON + 5 + Math.floor(Math.random() * 5);  // deep crimson spark
+                    }
+
+                    particles.push({
+                        ox, oy, sx, sy, tx, ty,
+                        isEmber,
+                        glyphIdx: Math.floor(Math.random() * GLYPH_COUNT),
+                        palIdx,
+                        delay: Math.random() * 0.35,
+                        freq: 2.0 + Math.random() * 2.4,
+                        amp: 5 + Math.random() * 16,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+                particlesReady = true;
+            }
+
+            function renderTwinStreamParticles(elapsed) {
+                if (elapsed < 9.15 || elapsed > 12.85) return;
+                if (!particlesReady) spawnTwinStreamParticles();
+
+                const cw = Math.max(4, Math.round(cell2DW * dpr));
+                const ch = Math.max(5, Math.round(cell2DH * dpr));
+
+                fgCtx.save();
+                fgCtx.globalCompositeOperation = 'lighter';
+
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    const p = particles[i];
+                    const lt = elapsed - 9.2 - p.delay;
+                    if (lt < 0) continue;
+
+                    let x, y, alpha;
+                    if (lt < 1.35) {
+                        // Surge upward into twin glowing vertical pillars
+                        const u = easeOutCubic(lt / 1.35);
+                        x = lerp(p.ox, p.sx, u) + Math.sin(lt * p.freq + p.phase) * p.amp * u;
+                        y = lerp(p.oy, p.sy, u) - Math.sin(u * Math.PI) * 26;
+                        alpha = smoothstep(0.0, 0.22, lt) * (p.isEmber ? 0.55 : 0.92);
+                    } else {
+                        // Tighten and condense directly into the 3D rosebud
+                        const u = easeInOutCubic((lt - 1.35) / 1.55);
+                        if (p.isEmber) {
+                            x = p.sx + Math.sin(lt * p.freq + p.phase) * p.amp * 1.4;
+                            y = p.sy - (lt - 1.35) * 32;
+                            alpha = (1 - smoothstep(1.6, 2.7, lt)) * 0.55;
+                        } else {
+                            const sw = (1 - u) * p.amp;
+                            x = lerp(p.sx, p.tx, u) + Math.sin(lt * p.freq + p.phase) * sw;
+                            y = lerp(p.sy, p.ty, u) + Math.cos(lt * p.freq + p.phase) * sw * 0.45;
+                            alpha = (1 - smoothstep(2.25, 3.05, lt)) * 0.94;
+                        }
+                    }
+
+                    if (alpha <= 0.02) continue;
+                    fgCtx.globalAlpha = alpha;
+                    fgCtx.drawImage(
+                        atlas2D,
+                        p.glyphIdx * cw, p.palIdx * ch, cw, ch,
+                        x - cell2DW * 0.5, y - cell2DH * 0.5, cell2DW, cell2DH
+                    );
+                }
+
+                fgCtx.restore();
+            }
+
+            // =========================================================================
+            // 7. WEBGL1 ENGINE: TRUE 3D PHOTOREALISTIC ROSE + GLSL MICRO-TYPOGRAPHY
+            // =========================================================================
+            const gl = glCanvas.getContext('webgl', {
+                alpha: true,
+                antialias: false,
+                depth: true,
+                premultipliedAlpha: false
+            });
+
+            if (!gl) {
+                console.error('WebGL1 not supported');
+                return;
+            }
+
+            function compileShader(type, src) {
+                const sh = gl.createShader(type);
+                gl.shaderSource(sh, src);
+                gl.compileShader(sh);
+                if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+                    console.error('Shader compile error:', gl.getShaderInfoLog(sh));
+                    return null;
+                }
+                return sh;
+            }
+
+            function createProgram(vsSrc, fsSrc) {
+                const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+                const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+                const prog = gl.createProgram();
+                gl.attachShader(prog, vs);
+                gl.attachShader(prog, fs);
+                gl.linkProgram(prog);
+                if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+                    console.error('Program link error:', gl.getProgramInfoLog(prog));
+                    return null;
+                }
+                return prog;
+            }
+
+            // --- PASS 1: 3D ROSE GEOMETRY & VELVET SHADING SHADERS ---
+            // Attributes:
+            // aPos: (x, y, z) for static parts OR (u, v, petalIdx) for parametric petals/sepals
+            // aNormal: (nx, ny, nz) for static parts
+            // aMeta: (partType, extra1, extra2)
+            //   partType 0 = Stem & Thorns (extra1 = normalized height 0..1 from bottom to top)
+            //   partType 1 = Compound Leaves (extra1 = branch height 0..1, extra2 = vein highlight 0..1)
+            //   partType 2 = Calyx Sepals (aPos = u, v, sepalIdx)
+            //   partType 3 = 52 Sculpted Rose Petals (aPos = u, v, petalIdx)
+            const PASS1_VS = `
+                precision highp float;
+
+                attribute vec3 aPos;
+                attribute vec3 aNormal;
+                attribute vec3 aMeta;
+
+                uniform mat4 uProj;
+                uniform mat4 uView;
+                uniform float uTime;
+                uniform float uBloom;
+                uniform float uStemGrow;
+                uniform float uRoseAppear;
+
+                varying vec3 vNormal;
+                varying vec3 vWorldPos;
+                varying vec3 vMeta;
+                varying vec2 vUV;
+
+                const float PI = 3.14159265359;
+                const float GOLDEN_ANGLE = 2.39996322973;
+
+                // Evaluate sculpted 3D rose petal point in local rose-head space
+                vec3 evalPetal(float u, float v, float idx, float bloom) {
+                    float layer = idx / 51.0; // 0.0 = tight inner core, 1.0 = broad outer guard petal
+
+                    // Staggered unfurling: outer petals open gracefully first, inner spiral stays high-centered
+                    float stagger = clamp((bloom - (1.0 - layer) * 0.26) / 0.74, 0.0, 1.0);
+                    float open = stagger * stagger * (3.0 - 2.0 * stagger);
+
+                    // Heart / spatulate rose petal profile (narrow base, lush broad upper lobe)
+                    float widthEnv = sin(pow(v, 0.62) * PI) * (0.42 + 0.58 * pow(v, 0.45));
+                    float maxW = mix(0.28, 0.88, pow(layer, 0.72)) * (0.76 + 0.24 * open);
+                    float maxH = mix(0.46, 1.18, pow(layer, 0.76)) * (0.78 + 0.22 * open);
+
+                    float x = (u - 0.5) * 2.0 * maxW * widthEnv;
+                    float y = v * maxH;
+
+                    // Cupped transverse curvature (tighter on inner petals, broader on outer)
+                    float cupDepth = mix(0.22, 0.34, 1.0 - layer) * (1.0 - 0.25 * open);
+                    float uNorm = (u - 0.5) * 2.0;
+                    float z = -cupDepth * uNorm * uNorm * sin(v * PI);
+
+                    // Classic rose outer lip curl-back (recurvature on top 28% of middle & outer petals)
+                    float lipT = smoothstep(0.68, 1.0, v);
+                    float curlStrength = mix(0.06, 0.52, pow(layer, 0.85)) * (0.25 + 0.75 * open);
+                    float lipAngle = lipT * lipT * curlStrength * 1.45;
+                    z += sin(lipAngle) * 0.32 * lipT;
+                    y -= (1.0 - cos(lipAngle)) * 0.22 * lipT;
+
+                    // Subtle organic edge ruffling unique per petal
+                    float ruffle = sin(u * PI * 3.0 + idx * 1.7) * 0.032 * smoothstep(0.4, 1.0, v) * layer;
+                    z += ruffle;
+
+                    // Longitudinal opening tilt: tight bud (~18 deg) -> lush full bloom (~78-84 deg)
+                    float budTilt = mix(0.14, 0.36, layer);
+                    float bloomTilt = mix(0.28, 1.44, pow(layer, 0.88));
+                    float tilt = mix(budTilt, bloomTilt, open);
+
+                    // Apply outward tilt around petal base X-axis
+                    float ct = cos(tilt);
+                    float st = sin(tilt);
+                    vec3 p = vec3(x, y * ct - z * st, y * st + z * ct);
+
+                    // Radial placement around receptacle + golden-angle phyllotaxis
+                    float baseR = mix(0.03, 0.24, pow(layer, 1.15)) * (0.55 + 0.45 * open);
+                    p.z += baseR;
+                    p.y -= layer * 0.16;
+
+                    float theta = idx * GOLDEN_ANGLE;
+                    float ca = cos(theta);
+                    float sa = sin(theta);
+                    vec3 rotated = vec3(p.x * ca + p.z * sa, p.y, -p.x * sa + p.z * ca);
+
+                    // Scale by rose materialization
+                    rotated *= uRoseAppear;
+
+                    // Position on top of the upright stem (head center at y = 1.18)
+                    rotated.y += 1.16;
+                    return rotated;
+                }
+
+                // Evaluate 5 slender green calyx sepals cradling the base of the bud
+                vec3 evalSepal(float u, float v, float idx, float bloom) {
+                    float w = sin(pow(v, 0.55) * PI) * (1.0 - 0.55 * v) * 0.16;
+                    float h = 0.68;
+                    float x = (u - 0.5) * 2.0 * w;
+                    float y = v * h;
+                    float z = 0.08 * v * v;
+
+                    // Curl gracefully downward as rose opens
+                    float tilt = mix(0.42, 1.72, bloom) + v * v * 0.55 * bloom;
+                    float ct = cos(tilt);
+                    float st = sin(tilt);
+                    vec3 p = vec3(x, y * ct - z * st, y * st + z * ct);
+                    p.z += 0.13;
+
+                    float theta = idx * (2.0 * PI / 5.0) + 0.35;
+                    float ca = cos(theta);
+                    float sa = sin(theta);
+                    vec3 rot = vec3(p.x * ca + p.z * sa, p.y, -p.x * sa + p.z * ca);
+                    rot *= uRoseAppear;
+                    rot.y += 1.04;
+                    return rot;
+                }
+
+                void main() {
+                    float partType = aMeta.x;
+                    vec3 pos;
+                    vec3 norm;
+                    vUV = aPos.xy;
+                    vMeta = aMeta;
+
+                    if (partType > 2.5) {
+                        // Sculpted 3D Rose Petal with analytical finite-difference normal
+                        float u = aPos.x;
+                        float v = aPos.y;
+                        float idx = aPos.z;
+                        float eps = 0.02;
+                        pos = evalPetal(u, v, idx, uBloom);
+                        vec3 pu = evalPetal(min(1.0, u + eps), v, idx, uBloom);
+                        vec3 pv = evalPetal(u, min(1.0, v + eps), idx, uBloom);
+                        norm = normalize(cross(pu - pos, pv - pos));
+                        vMeta = vec3(partType, idx / 51.0, v);
+                    } else if (partType > 1.5) {
+                        // Calyx Sepal
+                        float u = aPos.x;
+                        float v = aPos.y;
+                        float idx = aPos.z;
+                        float eps = 0.03;
+                        pos = evalSepal(u, v, idx, uBloom);
+                        vec3 pu = evalSepal(min(1.0, u + eps), v, idx, uBloom);
+                        vec3 pv = evalSepal(u, min(1.0, v + eps), idx, uBloom);
+                        norm = normalize(cross(pu - pos, pv - pos));
+                        vMeta = vec3(partType, v, 0.0);
+                    } else {
+                        // Stem, Thorns & Compound Leaves: grow smoothly upward from bottom
+                        pos = aPos;
+                        norm = normalize(aNormal);
+                        float hNorm = aMeta.y;
+                        float vis = smoothstep(hNorm - 0.12, hNorm + 0.04, uStemGrow);
+                        if (partType > 0.5) {
+                            // Leaf branches unfurl from their stem attachment point
+                            vec3 anchor = vec3(0.0, mix(-2.2, 1.15, hNorm), 0.0);
+                            pos = mix(anchor, pos, vis);
+                        } else {
+                            // Stem grows smoothly upward
+                            pos.y = mix(-2.22, pos.y, clamp(uStemGrow * 1.05, 0.0, 1.0));
+                            if (hNorm > uStemGrow + 0.02) {
+                                pos = vec3(0.0, -2.22, 0.0);
+                            }
+                        }
+                    }
+
+                    // Gentle living micro-breathing sway once bloomed
+                    float swayAmt = smoothstep(-2.2, 1.8, pos.y);
+                    float swayX = sin(uTime * 0.95) * 0.045 * swayAmt;
+                    float swayZ = cos(uTime * 0.72) * 0.025 * swayAmt;
+                    pos.x += swayX;
+                    pos.z += swayZ;
+
+                    vWorldPos = pos;
+                    vNormal = norm;
+                    gl_Position = uProj * uView * vec4(pos, 1.0);
+                }
+            `;
+
+            const PASS1_FS = `
+                #ifdef GL_FRAGMENT_PRECISION_HIGH
+                precision highp float;
+                #else
+                precision mediump float;
+                #endif
+
+                uniform vec3 uCamPos;
+                uniform float uTime;
+
+                varying vec3 vNormal;
+                varying vec3 vWorldPos;
+                varying vec3 vMeta;
+                varying vec2 vUV;
+
+                void main() {
+                    float partType = vMeta.x;
+                    vec3 N = normalize(vNormal);
+                    if (!gl_FrontFacing) N = -N;
+
+                    vec3 V = normalize(uCamPos - vWorldPos);
+                    vec3 Lkey = normalize(vec3(0.55, 0.82, 0.65));
+                    vec3 Lrim = normalize(vec3(-0.72, 0.35, -0.58));
+
+                    float diffKey = max(dot(N, Lkey), 0.0);
+                    float diffRim = max(dot(N, Lrim), 0.0);
+                    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+
+                    vec3 col;
+
+                    if (partType > 2.5) {
+                        // 3D Velvet Crimson Rose Petal Shading
+                        float layer = vMeta.y;
+                        float v = vMeta.z;
+
+                        // Deep wine-black ambient occlusion at petal base & tight inner bud crevices
+                        float ao = smoothstep(0.04, 0.62, v) * mix(0.42, 1.0, smoothstep(0.0, 0.45, layer));
+
+                        vec3 deepWine = vec3(0.11, 0.008, 0.024);
+                        vec3 velvetCrimson = vec3(0.76, 0.065, 0.165);
+                        vec3 brightRuby = vec3(0.95, 0.24, 0.36);
+                        vec3 rimPink = vec3(1.0, 0.56, 0.66);
+
+                        // Subtle living light shimmer across curled petal edges
+                        float shimmer = 0.92 + 0.08 * sin(uTime * 1.8 + layer * 6.0);
+
+                        float lit = 0.20 + 0.80 * diffKey;
+                        col = mix(deepWine, velvetCrimson, clamp(ao * lit * 1.28, 0.0, 1.0));
+
+                        // Pronounced Velvet Fresnel Rim + Top-Edge Curled Lip Highlight
+                        float topLip = smoothstep(0.66, 0.99, v);
+                        float rimFactor = clamp(fresnel * 0.72 + topLip * (0.45 + 0.55 * diffKey) + diffRim * 0.28, 0.0, 1.0);
+                        col = mix(col, brightRuby, rimFactor * 0.65 * ao);
+                        col += rimPink * pow(topLip, 1.6) * (0.28 + 0.42 * fresnel) * shimmer;
+                    } else if (partType > 1.5) {
+                        // Calyx Sepals (deep emerald green)
+                        vec3 darkG = vec3(0.05, 0.19, 0.08);
+                        vec3 midG = vec3(0.16, 0.48, 0.22);
+                        col = mix(darkG, midG, 0.28 + 0.72 * diffKey) + vec3(0.12, 0.28, 0.14) * fresnel * 0.4;
+                    } else if (partType > 0.5) {
+                        // Compound Serrated Leaves with brighter emerald central & lateral veins
+                        float vein = vMeta.z;
+                        vec3 darkLeaf = vec3(0.06, 0.22, 0.09);
+                        vec3 midLeaf = vec3(0.18, 0.54, 0.25);
+                        vec3 veinLeaf = vec3(0.36, 0.76, 0.42);
+                        col = mix(darkLeaf, midLeaf, 0.25 + 0.75 * diffKey);
+                        col = mix(col, veinLeaf, vein * 0.55);
+                        col += vec3(0.14, 0.32, 0.16) * fresnel * 0.45;
+                    } else {
+                        // Tall Upright Cylindrical Stem & Thorns
+                        vec3 darkStem = vec3(0.06, 0.20, 0.09);
+                        vec3 midStem = vec3(0.19, 0.54, 0.26);
+                        col = mix(darkStem, midStem, 0.22 + 0.78 * diffKey) + vec3(0.10, 0.26, 0.12) * fresnel * 0.4;
+                    }
+
+                    gl_FragColor = vec4(col, 1.0);
+                }
+            `;
+
+            // --- PASS 2: FULL-SCREEN GLSL MICRO-TYPOGRAPHY + VELVET BLOOM SHADER ---
+            const PASS2_VS = `
+                precision highp float;
+                attribute vec2 aQuad;
+                varying vec2 vUV;
+                void main() {
+                    vUV = aQuad * 0.5 + 0.5;
+                    gl_Position = vec4(aQuad, 0.0, 1.0);
+                }
+            `;
+
+            const PASS2_FS = `
+                #ifdef GL_FRAGMENT_PRECISION_HIGH
+                precision highp float;
+                #else
+                precision mediump float;
+                #endif
+
+                uniform sampler2D uSceneTex;
+                uniform sampler2D uAtlasTex;
+                uniform vec2 uResolution;
+                uniform vec2 uCellSize;
+
+                varying vec2 vUV;
+
+                void main() {
+                    vec2 pixelCoord = vUV * uResolution;
+                    vec2 cellIdx = floor(pixelCoord / uCellSize);
+                    vec2 cellLocal = fract(pixelCoord / uCellSize);
+
+                    // Sample 3D Rose FBO at the exact center of the micro-typography cell
+                    vec2 cellCenterUV = (cellIdx + 0.5) * uCellSize / uResolution;
+                    vec4 sceneSample = texture2D(uSceneTex, cellCenterUV);
+                    vec3 col = sceneSample.rgb;
+
+                    // Multi-tap soft velvet bloom around bright crimson pixels
+                    vec2 texel = 2.5 / uResolution;
+                    vec3 bloom = vec3(0.0);
+                    bloom += texture2D(uSceneTex, vUV + vec2( texel.x,  0.0)).rgb;
+                    bloom += texture2D(uSceneTex, vUV + vec2(-texel.x,  0.0)).rgb;
+                    bloom += texture2D(uSceneTex, vUV + vec2( 0.0,  texel.y)).rgb;
+                    bloom += texture2D(uSceneTex, vUV + vec2( 0.0, -texel.y)).rgb;
+                    bloom += texture2D(uSceneTex, vUV + vec2( texel.x,  texel.y) * 1.4).rgb;
+                    bloom += texture2D(uSceneTex, vUV + vec2(-texel.x,  texel.y) * 1.4).rgb;
+                    bloom += texture2D(uSceneTex, vUV + vec2( texel.x, -texel.y) * 1.4).rgb;
+                    bloom += texture2D(uSceneTex, vUV + vec2(-texel.x, -texel.y) * 1.4).rgb;
+                    bloom *= 0.125;
+
+                    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+                    float bloomLum = dot(bloom, vec3(0.299, 0.587, 0.114));
+
+                    // Pure transparent background when outside rose & bloom halo
+                    if (lum < 0.015 && bloomLum < 0.015) {
+                        gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
+                        return;
+                    }
+
+                    // Clean pure-black padding gap between every micro-character
+                    vec2 pad = step(vec2(0.08, 0.08), cellLocal) * step(cellLocal, vec2(0.92, 0.92));
+                    float inGlyphBox = pad.x * pad.y;
+
+                    // Deterministic flowing code-text index from the 16x16 Font Atlas
+                    float charSeq = mod(cellIdx.x + cellIdx.y * 7.0 + floor(cellIdx.y * 0.5) * 3.0, 256.0);
+                    float atlasCol = mod(charSeq, 16.0);
+                    float atlasRow = floor(charSeq / 16.0);
+
+                    vec2 glyphUV = (vec2(atlasCol, atlasRow) + clamp((cellLocal - 0.08) / 0.84, 0.0, 1.0)) / 16.0;
+                    float glyphAlpha = texture2D(uAtlasTex, glyphUV).a * inGlyphBox;
+
+                    // Boost contrast & rim sparkle on bright curled petal edges
+                    vec3 boosted = pow(col, vec3(0.90)) * 1.24;
+                    vec3 finalRGB = boosted * glyphAlpha + bloom * 0.24;
+                    float finalAlpha = clamp(max(glyphAlpha * step(0.015, lum), bloomLum * 0.55), 0.0, 1.0);
+
+                    gl_FragColor = vec4(finalRGB, finalAlpha);
+                }
+            `;
+
+            const prog1 = createProgram(PASS1_VS, PASS1_FS);
+            const prog2 = createProgram(PASS2_VS, PASS2_FS);
+
+            // --- BUILD 512x512 16x16 MONOSPACE FONT ATLAS FOR WEBGL PASS 2 ---
+            function createGLFontAtlas() {
+                const c = document.createElement('canvas');
+                c.width = 512;
+                c.height = 512;
+                const cx = c.getContext('2d');
+                cx.clearRect(0, 0, 512, 512);
+                cx.fillStyle = '#ffffff';
+                cx.font = '700 24px "Courier New", Courier, monospace';
+                cx.textAlign = 'center';
+                cx.textBaseline = 'middle';
+
+                for (let i = 0; i < 256; i++) {
+                    const ch = ROMANTIC_WORDS[i % ROMANTIC_WORDS.length];
+                    const col = i % 16;
+                    const row = Math.floor(i / 16);
+                    cx.fillText(ch, col * 32 + 16, row * 32 + 17);
+                }
+
+                const tex = gl.createTexture();
+                gl.bindTexture(gl.TEXTURE_2D, tex);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                return tex;
+            }
+
+            const glAtlasTex = createGLFontAtlas();
+
+            // --- BUILD PROCEDURAL 3D ROSE MESH (STEM, THORNS, 6 SERRATED LEAFLETS, 5 SEPALS, 52 PETALS) ---
+            function buildRoseGeometry() {
+                const positions = [];
+                const normals = [];
+                const metas = [];
+                const indices = [];
+                let vOffset = 0;
+
+                function pushVertex(px, py, pz, nx, ny, nz, m0, m1, m2) {
+                    positions.push(px, py, pz);
+                    normals.push(nx, ny, nz);
+                    metas.push(m0, m1, m2);
+                    return vOffset++;
+                }
+
+                // Helper for S-curved stem center at height t (0 = bottom -2.22, 1 = receptacle +1.12)
+                function stemCenter(t) {
+                    const y = lerp(-2.22, 1.12, t);
+                    const x = Math.sin(t * Math.PI * 1.15) * 0.11 - 0.04 * (1 - t);
+                    const z = Math.sin(t * Math.PI) * 0.05;
+                    return [x, y, z];
+                }
+
+                // 1. Tall Slightly S-Curved 3D Stem Cylinder (12 x 24)
+                const stemSegs = 12;
+                const stemRows = 24;
+                const stemBaseIdx = vOffset;
+                for (let r = 0; r <= stemRows; r++) {
+                    const t = r / stemRows;
+                    const [sx, sy, sz] = stemCenter(t);
+                    // Subtle taper toward top, slight plump receptacle flare at very top
+                    const rad = lerp(0.088, 0.068, t) + (t > 0.92 ? (t - 0.92) * 0.55 : 0);
+                    for (let s = 0; s <= stemSegs; s++) {
+                        const a = (s / stemSegs) * Math.PI * 2;
+                        const ca = Math.cos(a);
+                        const sa = Math.sin(a);
+                        pushVertex(sx + ca * rad, sy, sz + sa * rad, ca, 0, sa, 0, t, 0);
+                    }
+                }
+                for (let r = 0; r < stemRows; r++) {
+                    for (let s = 0; s < stemSegs; s++) {
+                        const i0 = stemBaseIdx + r * (stemSegs + 1) + s;
+                        const i1 = i0 + 1;
+                        const i2 = i0 + (stemSegs + 1);
+                        const i3 = i2 + 1;
+                        indices.push(i0, i2, i1, i1, i2, i3);
+                    }
+                }
+
+                // 2. 6 Small Sharp 3D Thorns Alternating Along Stem
+                const thornDefs = [
+                    { t: 0.22, ang: 0.2 },
+                    { t: 0.34, ang: 3.1 },
+                    { t: 0.48, ang: 0.4 },
+                    { t: 0.62, ang: 2.9 },
+                    { t: 0.74, ang: 0.15 },
+                    { t: 0.85, ang: 3.25 }
+                ];
+                for (let i = 0; i < thornDefs.length; i++) {
+                    const th = thornDefs[i];
+                    const [sx, sy, sz] = stemCenter(th.t);
+                    const dx = Math.cos(th.ang);
+                    const dz = Math.sin(th.ang);
+                    const tx = -dz;
+                    const tz = dx;
+                    const bIdx = vOffset;
+                    const tip = [sx + dx * 0.21, sy - 0.03, sz + dz * 0.21];
+                    const b0 = [sx + dx * 0.06 + tx * 0.035, sy + 0.055, sz + dz * 0.06 + tz * 0.035];
+                    const b1 = [sx + dx * 0.06 - tx * 0.035, sy + 0.055, sz + dz * 0.06 - tz * 0.035];
+                    const b2 = [sx + dx * 0.06, sy - 0.055, sz + dz * 0.06];
+
+                    pushVertex(tip[0], tip[1], tip[2], dx, 0.2, dz, 0, th.t, 0);
+                    pushVertex(b0[0], b0[1], b0[2], dx + tx, 0.3, dz + tz, 0, th.t, 0);
+                    pushVertex(b1[0], b1[1], b1[2], dx - tx, 0.3, dz - tz, 0, th.t, 0);
+                    pushVertex(b2[0], b2[1], b2[2], dx, -0.5, dz, 0, th.t, 0);
+                    indices.push(bIdx, bIdx + 1, bIdx + 2, bIdx, bIdx + 2, bIdx + 3, bIdx, bIdx + 3, bIdx + 1);
+                }
+
+                // 3. Helper to add a 3D Serrated, Arched, V-Folded Leaflet with Central & Lateral Veins
+                function addLeaflet(origin, dirVec, upVec, len, wid, branchH) {
+                    const dLen = Math.hypot(dirVec[0], dirVec[1], dirVec[2]) || 1;
+                    const f = [dirVec[0] / dLen, dirVec[1] / dLen, dirVec[2] / dLen];
+                    // Side vector = cross(f, upVec)
+                    let sx = f[1] * upVec[2] - f[2] * upVec[1];
+                    let sy = f[2] * upVec[0] - f[0] * upVec[2];
+                    let sz = f[0] * upVec[1] - f[1] * upVec[0];
+                    const sLen = Math.hypot(sx, sy, sz) || 1;
+                    sx /= sLen; sy /= sLen; sz /= sLen;
+                    // True up = cross(s, f)
+                    const ux = sy * f[2] - sz * f[1];
+                    const uy = sz * f[0] - sx * f[2];
+                    const uz = sx * f[1] - sy * f[0];
+
+                    const uSeg = 8;
+                    const vSeg = 12;
+                    const base = vOffset;
+
+                    for (let iv = 0; iv <= vSeg; iv++) {
+                        const v = iv / vSeg;
+                        // Serrated teeth along outer margin
+                        const serration = 1.0 + 0.11 * Math.abs(Math.sin(v * Math.PI * 7.0)) * Math.sin(v * Math.PI);
+                        const profile = Math.sin(Math.pow(v, 0.72) * Math.PI) * serration;
+                        const arch = -0.18 * v * v * len;
+
+                        for (let iu = 0; iu <= uSeg; iu++) {
+                            const u = iu / uSeg;
+                            const uSigned = (u - 0.5) * 2.0;
+                            const across = uSigned * wid * profile;
+                            // Natural V-fold along midrib
+                            const vFold = Math.abs(uSigned) * 0.11 * wid * Math.sin(v * Math.PI);
+
+                            const px = origin[0] + f[0] * (v * len) + sx * across + ux * (arch + vFold);
+                            const py = origin[1] + f[1] * (v * len) + sy * across + uy * (arch + vFold);
+                            const pz = origin[2] + f[2] * (v * len) + sz * across + uz * (arch + vFold);
+
+                            // Brighter emerald highlight along central midrib & lateral veins
+                            const midVein = Math.exp(-Math.abs(uSigned) * 9.0);
+                            const latVein = Math.pow(Math.max(0, Math.sin((v * 5.0 - Math.abs(uSigned) * 1.4) * Math.PI)), 8.0) * 0.5;
+                            const vein = clamp(midVein + latVein, 0, 1);
+
+                            pushVertex(px, py, pz, ux, uy, uz, 1, branchH, vein);
+                        }
+                    }
+
+                    for (let iv = 0; iv < vSeg; iv++) {
+                        for (let iu = 0; iu < uSeg; iu++) {
+                            const i0 = base + iv * (uSeg + 1) + iu;
+                            const i1 = i0 + 1;
+                            const i2 = i0 + (uSeg + 1);
+                            const i3 = i2 + 1;
+                            indices.push(i0, i2, i1, i1, i2, i3);
+                        }
+                    }
+                }
+
+                // Helper to add thin 3D leaf branch petiole/stalk
+                function addStalk(p0, p1, rad, branchH) {
+                    const base = vOffset;
+                    const segs = 6;
+                    for (let end = 0; end <= 1; end++) {
+                        const p = end === 0 ? p0 : p1;
+                        for (let s = 0; s <= segs; s++) {
+                            const a = (s / segs) * Math.PI * 2;
+                            pushVertex(
+                                p[0] + Math.cos(a) * rad,
+                                p[1] + Math.sin(a) * rad,
+                                p[2] + Math.sin(a) * rad * 0.5,
+                                Math.cos(a), Math.sin(a), 0.3,
+                                1, branchH, 0.2
+                            );
+                        }
+                    }
+                    for (let s = 0; s < segs; s++) {
+                        const i0 = base + s;
+                        const i1 = i0 + 1;
+                        const i2 = i0 + (segs + 1);
+                        const i3 = i2 + 1;
+                        indices.push(i0, i2, i1, i1, i2, i3);
+                    }
+                }
+
+                // Branch 1: Upper-Left (~45% down stem => t = 0.55) bearing 3 serrated leaflets
+                const b1H = 0.55;
+                const b1Base = stemCenter(b1H);
+                const b1Mid = [b1Base[0] - 0.42, b1Base[1] + 0.14, b1Base[2] + 0.16];
+                const b1Tip = [b1Base[0] - 0.72, b1Base[1] + 0.20, b1Base[2] + 0.24];
+                addStalk(b1Base, b1Tip, 0.028, b1H);
+                addLeaflet(b1Tip, [-0.88, 0.14, 0.26], [0, 1, 0.2], 0.88, 0.34, b1H);
+                addLeaflet(b1Mid, [-0.55, 0.58, 0.35], [0, 1, 0.1], 0.64, 0.26, b1H);
+                addLeaflet(b1Mid, [-0.62, -0.34, 0.32], [0, 1, 0.2], 0.62, 0.25, b1H);
+
+                // Branch 2: Lower-Right (~62% down stem => t = 0.38) bearing 3 serrated leaflets
+                const b2H = 0.38;
+                const b2Base = stemCenter(b2H);
+                const b2Mid = [b2Base[0] + 0.40, b2Base[1] - 0.08, b2Base[2] + 0.18];
+                const b2Tip = [b2Base[0] + 0.68, b2Base[1] - 0.16, b2Base[2] + 0.26];
+                addStalk(b2Base, b2Tip, 0.028, b2H);
+                addLeaflet(b2Tip, [0.88, -0.18, 0.25], [0, 1, 0.2], 0.86, 0.33, b2H);
+                addLeaflet(b2Mid, [0.60, 0.45, 0.35], [0, 1, 0.1], 0.62, 0.25, b2H);
+                addLeaflet(b2Mid, [0.52, -0.52, 0.28], [0, 1, 0.2], 0.60, 0.24, b2H);
+
+                // 4. Calyx / 5 Tapered Green Sepals (6 x 8 grid each)
+                for (let sp = 0; sp < 5; sp++) {
+                    const base = vOffset;
+                    const uSeg = 6;
+                    const vSeg = 8;
+                    for (let iv = 0; iv <= vSeg; iv++) {
+                        for (let iu = 0; iu <= uSeg; iu++) {
+                            pushVertex(iu / uSeg, iv / vSeg, sp, 0, 1, 0, 2, 0, 0);
+                        }
+                    }
+                    for (let iv = 0; iv < vSeg; iv++) {
+                        for (let iu = 0; iu < uSeg; iu++) {
+                            const i0 = base + iv * (uSeg + 1) + iu;
+                            const i1 = i0 + 1;
+                            const i2 = i0 + (uSeg + 1);
+                            const i3 = i2 + 1;
+                            indices.push(i0, i2, i1, i1, i2, i3);
+                        }
+                    }
+                }
+
+                // 5. 52 High-Tessellation Sculpted 3D Rose Petals (12 x 12 grid each = 8,788 verts)
+                for (let p = 0; p < 52; p++) {
+                    const base = vOffset;
+                    const uSeg = 12;
+                    const vSeg = 12;
+                    for (let iv = 0; iv <= vSeg; iv++) {
+                        for (let iu = 0; iu <= uSeg; iu++) {
+                            pushVertex(iu / uSeg, iv / vSeg, p, 0, 1, 0, 3, p / 51.0, iv / vSeg);
+                        }
+                    }
+                    for (let iv = 0; iv < vSeg; iv++) {
+                        for (let iu = 0; iu < uSeg; iu++) {
+                            const i0 = base + iv * (uSeg + 1) + iu;
+                            const i1 = i0 + 1;
+                            const i2 = i0 + (uSeg + 1);
+                            const i3 = i2 + 1;
+                            indices.push(i0, i2, i1, i1, i2, i3);
+                        }
+                    }
+                }
+
+                const posBuf = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+                const normBuf = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+
+                const metaBuf = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, metaBuf);
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(metas), gl.STATIC_DRAW);
+
+                const idxBuf = gl.createBuffer();
+                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+                gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+
+                return { posBuf, normBuf, metaBuf, idxBuf, count: indices.length };
+            }
+
+            const roseMesh = buildRoseGeometry();
+
+            // Fullscreen quad for Pass 2
+            const quadBuf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+            // Offscreen FBO for Pass 1 (NPOT-safe CLAMP_TO_EDGE + LINEAR)
+            let fbo = gl.createFramebuffer();
+            let fboTex = gl.createTexture();
+            let fboDepth = gl.createRenderbuffer();
+            let fboW = 2;
+            let fboH = 2;
+
+            function resizeFBO(w, h) {
+                fboW = Math.max(2, w);
+                fboH = Math.max(2, h);
+
+                gl.bindTexture(gl.TEXTURE_2D, fboTex);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fboW, fboH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+                gl.bindRenderbuffer(gl.RENDERBUFFER, fboDepth);
+                gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, fboW, fboH);
+
+                gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
+                gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fboDepth);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            }
+
+            // Minimal 4x4 Matrix helpers
+            function mat4Perspective(fovRad, aspect, near, far) {
+                const f = 1.0 / Math.tan(fovRad * 0.5);
+                const nf = 1 / (near - far);
+                return new Float32Array([
+                    f / aspect, 0, 0, 0,
+                    0, f, 0, 0,
+                    0, 0, (far + near) * nf, -1,
+                    0, 0, (2 * far * near) * nf, 0
+                ]);
+            }
+
+            function mat4LookAt(eye, target, up) {
+                let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+                let zLen = Math.hypot(zx, zy, zz) || 1;
+                zx /= zLen; zy /= zLen; zz /= zLen;
+
+                let xx = up[1] * zz - up[2] * zy;
+                let xy = up[2] * zx - up[0] * zz;
+                let xz = up[0] * zy - up[1] * zx;
+                let xLen = Math.hypot(xx, xy, xz) || 1;
+                xx /= xLen; xy /= xLen; xz /= xLen;
+
+                let yx = zy * xz - zz * xy;
+                let yy = zz * xx - zx * xz;
+                let yz = zx * xy - zy * xx;
+
+                return new Float32Array([
+                    xx, yx, zx, 0,
+                    xy, yy, zy, 0,
+                    xz, yz, zz, 0,
+                    -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+                    -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+                    -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+                    1
+                ]);
+            }
+
+            // Cache uniform/attribute locations
+            const loc1 = {
+                aPos: gl.getAttribLocation(prog1, 'aPos'),
+                aNormal: gl.getAttribLocation(prog1, 'aNormal'),
+                aMeta: gl.getAttribLocation(prog1, 'aMeta'),
+                uProj: gl.getUniformLocation(prog1, 'uProj'),
+                uView: gl.getUniformLocation(prog1, 'uView'),
+                uTime: gl.getUniformLocation(prog1, 'uTime'),
+                uBloom: gl.getUniformLocation(prog1, 'uBloom'),
+                uStemGrow: gl.getUniformLocation(prog1, 'uStemGrow'),
+                uRoseAppear: gl.getUniformLocation(prog1, 'uRoseAppear'),
+                uCamPos: gl.getUniformLocation(prog1, 'uCamPos')
+            };
+
+            const loc2 = {
+                aQuad: gl.getAttribLocation(prog2, 'aQuad'),
+                uSceneTex: gl.getUniformLocation(prog2, 'uSceneTex'),
+                uAtlasTex: gl.getUniformLocation(prog2, 'uAtlasTex'),
+                uResolution: gl.getUniformLocation(prog2, 'uResolution'),
+                uCellSize: gl.getUniformLocation(prog2, 'uCellSize')
+            };
+
+            function renderWebGLRose(elapsed) {
+                // Only active once Phase 3 stem growth begins (9.5s+)
+                if (elapsed < 9.45) {
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+                    gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+                    gl.clearColor(0, 0, 0, 0);
+                    gl.clear(gl.COLOR_BUFFER_BIT);
+                    return;
+                }
+
+                const stemGrow = easeOutCubic(stepProg(elapsed, 9.5, 2.35));
+                const roseAppear = smoothstep(11.65, 12.45, elapsed);
+                const bloom = easeInOutCubic(stepProg(elapsed, 12.2, 5.4));
+
+                // Graceful elevated three-quarter camera (~22° pitch looking slightly down into petal spiral)
+                const aspect = viewW / viewH;
+                const dist = aspect < 0.85 ? 7.2 : 6.1;
+                const basePitchRad = 0.38; // ~22 degrees
+                const pitch = clamp(basePitchRad + curPitch, 0.12, 0.72);
+                const yaw = curYaw + Math.sin(elapsed * 0.35) * 0.06;
+
+                const targetY = -0.15;
+                const camX = Math.sin(yaw) * Math.cos(pitch) * dist;
+                const camY = targetY + Math.sin(pitch) * dist;
+                const camZ = Math.cos(yaw) * Math.cos(pitch) * dist;
+
+                const proj = mat4Perspective(42 * Math.PI / 180, aspect, 0.1, 30.0);
+                const view = mat4LookAt([camX, camY, camZ], [0, targetY, 0], [0, 1, 0]);
+
+                // --- PASS 1: Render 3D Rose to Offscreen FBO ---
+                gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+                gl.viewport(0, 0, fboW, fboH);
+                gl.enable(gl.DEPTH_TEST);
+                gl.disable(gl.CULL_FACE);
+                gl.clearColor(0, 0, 0, 1);
+                gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+                gl.useProgram(prog1);
+                gl.uniformMatrix4fv(loc1.uProj, false, proj);
+                gl.uniformMatrix4fv(loc1.uView, false, view);
+                gl.uniform1f(loc1.uTime, elapsed);
+                gl.uniform1f(loc1.uBloom, bloom);
+                gl.uniform1f(loc1.uStemGrow, stemGrow);
+                gl.uniform1f(loc1.uRoseAppear, roseAppear);
+                gl.uniform3f(loc1.uCamPos, camX, camY, camZ);
+
+                gl.bindBuffer(gl.ARRAY_BUFFER, roseMesh.posBuf);
+                gl.enableVertexAttribArray(loc1.aPos);
+                gl.vertexAttribPointer(loc1.aPos, 3, gl.FLOAT, false, 0, 0);
+
+                gl.bindBuffer(gl.ARRAY_BUFFER, roseMesh.normBuf);
+                gl.enableVertexAttribArray(loc1.aNormal);
+                gl.vertexAttribPointer(loc1.aNormal, 3, gl.FLOAT, false, 0, 0);
+
+                gl.bindBuffer(gl.ARRAY_BUFFER, roseMesh.metaBuf);
+                gl.enableVertexAttribArray(loc1.aMeta);
+                gl.vertexAttribPointer(loc1.aMeta, 3, gl.FLOAT, false, 0, 0);
+
+                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, roseMesh.idxBuf);
+                gl.drawElements(gl.TRIANGLES, roseMesh.count, gl.UNSIGNED_SHORT, 0);
+
+                // --- PASS 2: Full-Screen GLSL Micro-Typography + Velvet Bloom ---
+                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+                gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+                gl.disable(gl.DEPTH_TEST);
+                gl.clearColor(0, 0, 0, 0);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+
+                gl.useProgram(prog2);
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, fboTex);
+                gl.uniform1i(loc2.uSceneTex, 0);
+
+                gl.activeTexture(gl.TEXTURE1);
+                gl.bindTexture(gl.TEXTURE_2D, glAtlasTex);
+                gl.uniform1i(loc2.uAtlasTex, 1);
+
+                gl.uniform2f(loc2.uResolution, glCanvas.width, glCanvas.height);
+                // Crisp 5.5px x 7px CSS micro-typography cells scaled by devicePixelRatio
+                gl.uniform2f(loc2.uCellSize, 5.6 * dpr, 7.0 * dpr);
+
+                gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+                gl.enableVertexAttribArray(loc2.aQuad);
+                gl.vertexAttribPointer(loc2.aQuad, 2, gl.FLOAT, false, 0, 0);
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            }
+
+            // =========================================================================
+            // 8. RESIZE, INTERACTION & UNIFIED 60 FPS ANIMATION LOOP
+            // =========================================================================
+            function resize() {
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                viewW = window.innerWidth || 390;
+                viewH = window.innerHeight || 844;
+
+                bgCanvas.width = Math.floor(viewW * dpr);
+                bgCanvas.height = Math.floor(viewH * dpr);
+                bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                fgCanvas.width = Math.floor(viewW * dpr);
+                fgCanvas.height = Math.floor(viewH * dpr);
+                fgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                glCanvas.width = Math.floor(viewW * dpr);
+                glCanvas.height = Math.floor(viewH * dpr);
+                resizeFBO(glCanvas.width, glCanvas.height);
+
+                cell2DW = clamp(Math.round(Math.min(viewW, viewH) / 72), 5.5, 6.5);
+                cell2DH = Math.round(cell2DW * 1.18);
+                build2DAtlas();
+            }
+
+            function restartExperience() {
+                startTime = performance.now();
+                particlesReady = false;
+                targetYaw = 0;
+                targetPitch = 0;
+                replayBtn.classList.remove('visible');
+            }
+
+            function animate(now) {
+                const dt = Math.min((now - lastTime) / 1000, 0.05);
+                lastTime = now;
+                const elapsed = (now - startTime) / 1000;
+
+                // Smooth spring damping for 3D orbit
+                const damp = 1 - Math.exp(-dt * 6.5);
+                curYaw += (targetYaw - curYaw) * damp;
+                curPitch += (targetPitch - curPitch) * damp;
+
+                // 1. Background bokeh petals & twinkling stars
+                renderBackground(elapsed, dt);
+
+                // 2. WebGL1 3D Photorealistic Micro-Typography Rose
+                renderWebGLRose(elapsed);
+
+                // 3. Foreground 2D: Envelope, Parchment Letter & Twin-Stream Particles
+                fgCtx.clearRect(0, 0, viewW, viewH);
+                renderEnvelopeAndLetter(elapsed);
+                renderTwinStreamParticles(elapsed);
+
+                // 4. Gently reveal Replay button after full bloom (~17.2s)
+                if (elapsed > 17.2 && !replayBtn.classList.contains('visible')) {
+                    replayBtn.classList.add('visible');
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            // Pointer / Touch Drag to Orbit 3D Rose (±25° yaw, ±12° pitch)
+            fgCanvas.addEventListener('pointerdown', function (e) {
+                isDragging = true;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+                baseYaw = targetYaw;
+                basePitch = targetPitch;
+            });
+
+            window.addEventListener('pointermove', function (e) {
+                if (!isDragging) return;
+                const dx = (e.clientX - dragStartX) / Math.max(viewW, 1);
+                const dy = (e.clientY - dragStartY) / Math.max(viewH, 1);
+                const maxYaw = 25 * Math.PI / 180;
+                const maxPitch = 12 * Math.PI / 180;
+                targetYaw = clamp(baseYaw + dx * 1.6, -maxYaw, maxYaw);
+                targetPitch = clamp(basePitch + dy * 0.9, -maxPitch, maxPitch);
+            });
+
+            window.addEventListener('pointerup', function () {
+                isDragging = false;
+            });
+
+            window.addEventListener('pointercancel', function () {
+                isDragging = false;
+            });
+
+            replayBtn.addEventListener('click', restartExperience);
+            window.addEventListener('resize', resize);
+
+            function init() {
+                build2DPalette();
+                initAtmosphere();
+                resize();
+                startTime = performance.now();
+                lastTime = startTime;
+                requestAnimationFrame(animate);
+            }
+
+            if (document.readyState === 'complete') {
+                init();
+            } else {
+                window.addEventListener('load', init);
+            }
+        })();
+    </script>
+</body>
+</html>
